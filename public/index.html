@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analytics Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:      #0d1117; --bg2:     #161b22; --bg3:     #21262d;
+    --border:  #30363d; --text:    #e6edf3; --muted:   #8b949e;
+    --blue:    #58a6ff; --green:   #56d364; --yellow:  #e3b341;
+    --red:     #f85149; --purple:  #bc8cff; --teal:    #39d353;
+  }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.5; }
+  .topbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .logo { font-size: 16px; font-weight: 600; color: var(--text); }
+  .badge-live { background: #1a4a1a; color: var(--green); border: 1px solid #2d7a2d; border-radius: 20px; font-size: 11px; padding: 2px 10px; display: flex; align-items: center; gap: 5px; }
+  .dot-live { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .period-select { background: var(--bg3); border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .section-title { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 24px 0 12px; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 4px; }
+  .metric-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .metric-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .metric-value { font-size: 26px; font-weight: 600; color: var(--text); line-height: 1; margin-bottom: 6px; }
+  .metric-change { font-size: 12px; }
+  .up { color: var(--green); } .down { color: var(--red); } .neutral { color: var(--muted); }
+  .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .charts-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .chart-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+  .chart-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 16px; }
+  .chart-wrap { position: relative; }
+  .table-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 0; overflow: hidden; margin-bottom: 16px; }
+  .table-header { padding: 16px 20px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+  table { width: 100%; border-collapse: collapse; }
+  th { padding: 10px 16px; text-align: left; font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); background: var(--bg3); }
+  td { padding: 11px 16px; border-bottom: 1px solid #1c2128; font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1c2128; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .tag-blue { background: #1c3a5e; color: var(--blue); }
+  .tag-green { background: #1a3a1a; color: var(--green); }
+  .tag-yellow { background: #3a2e10; color: var(--yellow); }
+  .tag-red { background: #3a1a1a; color: var(--red); }
+  .tag-purple { background: #2d1f4a; color: var(--purple); }
+  .bar-bg { background: var(--bg3); border-radius: 4px; height: 6px; overflow: hidden; margin-top: 4px; }
+  .bar-fill { height: 100%; border-radius: 4px; background: var(--blue); transition: width 0.6s ease; }
+  .realtime-box { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .rt-header { display: flex; justify-content: space-between; margin-bottom: 14px; }
+  .rt-events { max-height: 180px; overflow-y: auto; }
+  .rt-event { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #1c2128; font-size: 12px; color: var(--muted); }
+  .rt-event:last-child { border-bottom: none; }
+  .rt-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  #active-count { font-size: 22px; font-weight: 600; color: var(--green); }
+  .spinner { text-align: center; padding: 40px; color: var(--muted); font-size: 13px; }
+  .error-msg { color: var(--red); font-size: 13px; padding: 8px 0; }
+  @media (max-width: 900px) {
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+    .charts-grid  { grid-template-columns: 1fr; }
+    .charts-grid-3{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">&#x1F4CA; Analytics Dashboard</div>
+    <div class="badge-live"><div class="dot-live"></div><span id="active-sessions-badge">0 active</span></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span style="font-size:12px;color:var(--muted)" id="last-updated"></span>
+    <select class="period-select" id="period" onchange="loadAll()">
+      <option value="1">Last 24h</option>
+      <option value="7" selected>Last 7 days</option>
+      <option value="14">Last 14 days</option>
+      <option value="30">Last 30 days</option>
+    </select>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="section-title">Overview</div>
+  <div class="metrics-grid" id="metrics">
+    <div class="metric-card"><div class="metric-label">Total Events</div><div class="metric-value" id="m-events">—</div><div class="metric-change neutral" id="m-events-ch"></div></div>
+    <div class="metric-card"><div class="metric-label">Sessions</div><div class="metric-value" id="m-sessions">—</div><div class="metric-change neutral" id="m-sessions-ch"></div></div>
+    <div class="metric-card"><div class="metric-label">Unique Visitors</div><div class="metric-value" id="m-visitors">—</div><div class="metric-change neutral" id="m-visitors-ch"></div></div>
+    <div class="metric-card"><div class="metric-label">Avg Session</div><div class="metric-value" id="m-duration">—</div><div class="metric-change neutral">avg seconds on site</div></div>
+  </div>
+
+  <div class="section-title">Page Views Over Time</div>
+  <div class="chart-card" style="margin-bottom:16px">
+    <div class="chart-wrap" style="height:220px"><canvas id="chart-pageviews"></canvas></div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Events Breakdown</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="chart-events"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Device Types</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="chart-devices"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid-3">
+    <div class="chart-card">
+      <div class="chart-title">Top Browsers</div>
+      <div id="browsers-list"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Operating Systems</div>
+      <div id="os-list"></div>
+    </div>
+    <div class="realtime-box" style="margin:0">
+      <div class="rt-header">
+        <div>
+          <div style="font-size:13px;font-weight:500;margin-bottom:4px">Live Activity</div>
+          <div><span id="active-count">0</span> <span style="font-size:12px;color:var(--muted)">active sessions</span></div>
+        </div>
+        <div class="badge-live"><div class="dot-live"></div> Live</div>
+      </div>
+      <div class="rt-events" id="rt-events"><div style="color:var(--muted);font-size:12px">No recent activity</div></div>
+    </div>
+  </div>
+
+  <div class="section-title">Top Pages</div>
+  <div class="table-card">
+    <table>
+      <thead><tr><th>Page</th><th>Views</th><th>Unique Sessions</th><th>Avg Time (sec)</th></tr></thead>
+      <tbody id="top-pages-body"><tr><td colspan="4" class="spinner">Loading...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-title">Top Clicked Elements</div>
+  <div class="table-card">
+    <table>
+      <thead><tr><th>Element</th><th>Page</th><th>Clicks</th></tr></thead>
+      <tbody id="clicks-body"><tr><td colspan="3" class="spinner">Loading...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-title">Recent Sessions</div>
+  <div class="table-card">
+    <table>
+      <thead><tr><th>Session</th><th>Pages</th><th>Clicks</th><th>Duration</th><th>Browser</th><th>Device</th><th>Entry Page</th></tr></thead>
+      <tbody id="sessions-body"><tr><td colspan="7" class="spinner">Loading...</td></tr></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+const API = "";
+let charts = {};
+
+function days() { return document.getElementById("period").value; }
+
+function fmtNum(n) {
+  if (n == null) return "—";
+  if (n >= 1000) return (n/1000).toFixed(1) + "k";
+  return n.toString();
+}
+
+function fmtChange(pct) {
+  if (pct == null) return "";
+  const cls = pct > 0 ? "up" : pct < 0 ? "down" : "neutral";
+  const arrow = pct > 0 ? "▲" : pct < 0 ? "▼" : "–";
+  return `<span class="${cls}">${arrow} ${Math.abs(pct)}% vs prev period</span>`;
+}
+
+function fmtSec(s) {
+  if (!s) return "0s";
+  if (s < 60) return s + "s";
+  return Math.floor(s/60) + "m " + (s%60) + "s";
+}
+
+function deviceColor(t) {
+  return t === "desktop" ? "#58a6ff" : t === "mobile" ? "#56d364" : "#e3b341";
+}
+
+function eventColor(t) {
+  const m = { pageview:"#58a6ff", click:"#56d364", scroll:"#e3b341", navigation:"#bc8cff", exit:"#f85149", custom:"#39d353" };
+  return m[t] || "#8b949e";
+}
+
+function makeBarList(container, items, max) {
+  const el = document.getElementById(container);
+  if (!items || !items.length) { el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px 0">No data</div>'; return; }
+  el.innerHTML = items.slice(0,6).map(item => {
+    const pct = max ? Math.round((item.count / max) * 100) : 0;
+    return `<div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
+        <span>${item.name}</span><span style="color:var(--muted)">${item.count}</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:var(--blue)"></div></div>
+    </div>`;
+  }).join("");
+}
+
+function makeChart(id, type, labels, datasets, opts = {}) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  if (charts[id]) charts[id].destroy();
+  const ctx = canvas.getContext("2d");
+  charts[id] = new Chart(ctx, {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: "#8b949e", font: { size: 12 }, boxWidth: 12 } } },
+      scales: type === "bar" || type === "line" ? {
+        x: { ticks: { color: "#8b949e", font: { size: 11 } }, grid: { color: "#21262d" } },
+        y: { ticks: { color: "#8b949e", font: { size: 11 } }, grid: { color: "#21262d" }, beginAtZero: true },
+      } : {},
+      ...opts
+    }
+  });
+}
+
+async function loadOverview() {
+  const r = await fetch(`${API}/api/analytics/overview?days=${days()}`);
+  const d = await r.json();
+  document.getElementById("m-events").textContent   = fmtNum(d.total_events);
+  document.getElementById("m-sessions").textContent = fmtNum(d.total_sessions);
+  document.getElementById("m-visitors").textContent = fmtNum(d.unique_visitors);
+  document.getElementById("m-duration").textContent = fmtSec(d.avg_session_sec);
+  document.getElementById("m-events-ch").innerHTML   = fmtChange(d.changes?.events);
+  document.getElementById("m-sessions-ch").innerHTML = fmtChange(d.changes?.sessions);
+  document.getElementById("m-visitors-ch").innerHTML = fmtChange(d.changes?.visitors);
+}
+
+async function loadPageviews() {
+  const r = await fetch(`${API}/api/analytics/pageviews?days=${days()}`);
+  const d = await r.json();
+  makeChart("chart-pageviews", "line",
+    d.map(x => x.date.slice(5)),
+    [{
+      label: "Page Views",
+      data: d.map(x => x.count),
+      borderColor: "#58a6ff",
+      backgroundColor: "rgba(88,166,255,0.1)",
+      fill: true, tension: 0.4, pointRadius: 3,
+    }]
+  );
+}
+
+async function loadEventsBreakdown() {
+  const r = await fetch(`${API}/api/analytics/events-breakdown?days=${days()}`);
+  const d = await r.json();
+  makeChart("chart-events", "bar",
+    d.map(x => x.type),
+    [{
+      label: "Count",
+      data: d.map(x => x.count),
+      backgroundColor: d.map(x => eventColor(x.type)),
+      borderRadius: 4,
+    }],
+    { plugins: { legend: { display: false } } }
+  );
+}
+
+async function loadDevices() {
+  const r = await fetch(`${API}/api/analytics/devices?days=${days()}`);
+  const d = await r.json();
+
+  makeChart("chart-devices", "doughnut",
+    d.device_types.map(x => x.name),
+    [{
+      data: d.device_types.map(x => x.count),
+      backgroundColor: d.device_types.map(x => deviceColor(x.name)),
+      borderWidth: 0,
+      hoverOffset: 4,
+    }],
+    { plugins: { legend: { position: "bottom", labels: { color: "#8b949e", font:{size:12} } } } }
+  );
+
+  const maxBrowser = d.browsers[0]?.count || 1;
+  makeBarList("browsers-list", d.browsers, maxBrowser);
+  const maxOS = d.os[0]?.count || 1;
+  makeBarList("os-list", d.os, maxOS);
+}
+
+async function loadTopPages() {
+  const r = await fetch(`${API}/api/analytics/top-pages?days=${days()}&limit=10`);
+  const d = await r.json();
+  const tbody = document.getElementById("top-pages-body");
+  if (!d.length) { tbody.innerHTML = "<tr><td colspan='4' style='color:var(--muted);padding:20px'>No data</td></tr>"; return; }
+  const max = d[0]?.views || 1;
+  tbody.innerHTML = d.map(p => `
+    <tr>
+      <td><span style="color:var(--blue)">${p.path}</span></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span>${p.views}</span>
+          <div class="bar-bg" style="width:80px"><div class="bar-fill" style="width:${Math.round((p.views/max)*100)}%"></div></div>
+        </div>
+      </td>
+      <td style="color:var(--muted)">${p.unique_sessions}</td>
+      <td style="color:var(--muted)">${p.avg_time_sec || 0}s</td>
+    </tr>`).join("");
+}
+
+async function loadClicks() {
+  const r = await fetch(`${API}/api/analytics/clicks?days=${days()}&limit=10`);
+  const d = await r.json();
+  const tbody = document.getElementById("clicks-body");
+  if (!d.length) { tbody.innerHTML = "<tr><td colspan='3' style='color:var(--muted);padding:20px'>No data</td></tr>"; return; }
+  tbody.innerHTML = d.map(c => `
+    <tr>
+      <td>
+        <span class="tag tag-blue">${c.element_tag || "?"}</span>
+        <span style="margin-left:8px">${c.element_text || c.element_id || "(unnamed)"}</span>
+      </td>
+      <td style="color:var(--muted)">${c.page}</td>
+      <td><span class="tag tag-green">${c.count}</span></td>
+    </tr>`).join("");
+}
+
+async function loadSessions() {
+  const r = await fetch(`${API}/api/analytics/sessions?days=${days()}&limit=15`);
+  const d = await r.json();
+  const tbody = document.getElementById("sessions-body");
+  if (!d.length) { tbody.innerHTML = "<tr><td colspan='7' style='color:var(--muted);padding:20px'>No data</td></tr>"; return; }
+  tbody.innerHTML = d.map(s => `
+    <tr>
+      <td style="color:var(--muted);font-family:monospace;font-size:11px">${s.session_id.slice(-10)}</td>
+      <td>${s.page_count}</td>
+      <td>${s.click_count}</td>
+      <td>${fmtSec(s.duration_sec)}</td>
+      <td><span class="tag tag-purple">${s.browser || "?"}</span></td>
+      <td>${s.device_type || "?"}</td>
+      <td style="color:var(--muted)">${s.entry_page}</td>
+    </tr>`).join("");
+}
+
+async function loadRealtime() {
+  const r = await fetch(`${API}/api/analytics/realtime`);
+  const d = await r.json();
+
+  document.getElementById("active-count").textContent = d.active_sessions;
+  document.getElementById("active-sessions-badge").textContent = d.active_sessions + " active";
+
+  const container = document.getElementById("rt-events");
+  if (!d.recent_events.length) {
+    container.innerHTML = '<div style="color:var(--muted);font-size:12px">No recent activity</div>';
+    return;
+  }
+  container.innerHTML = d.recent_events.slice(0, 12).map(e => `
+    <div class="rt-event">
+      <div class="rt-dot" style="background:${eventColor(e.type)}"></div>
+      <span class="tag tag-blue" style="font-size:10px">${e.type}</span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.path}</span>
+      <span style="color:var(--muted);font-size:11px">${e.device_type || ""}</span>
+    </div>`).join("");
+}
+
+async function loadAll() {
+  await Promise.allSettled([
+    loadOverview(),
+    loadPageviews(),
+    loadEventsBreakdown(),
+    loadDevices(),
+    loadTopPages(),
+    loadClicks(),
+    loadSessions(),
+    loadRealtime(),
+  ]);
+  document.getElementById("last-updated").textContent =
+    "Updated " + new Date().toLocaleTimeString();
+}
+
+// Initial load
+loadAll();
+
+// Auto-refresh realtime every 10s, full dashboard every 60s
+setInterval(loadRealtime, 10000);
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>
